@@ -252,6 +252,14 @@ func StartLigoloApi() {
 				}
 				for _, route := range routeInfo.Route {
 					if err := stun.AddRoute(route); err != nil {
+						// Tolerate routes that are already present on the interface (e.g. EEXIST),
+						// matching the behavior of StartTunnel. The web UI's autoroute flow can
+						// call POST /interfaces, POST /routes and POST /tunnel/:id in quick
+						// succession, and the route may already have been added by a prior step.
+						if strings.Contains(err.Error(), "file exists") || strings.Contains(err.Error(), "exists") {
+							logrus.Debugf("Route %s already exists on %s, skipping", route, routeInfo.Interface)
+							continue
+						}
 						c.Error(err)
 						c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 						return
